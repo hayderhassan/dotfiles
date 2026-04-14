@@ -1,0 +1,23 @@
+# Machine-specific overrides
+zsh/local.zsh
+
+# Plugins (managed by package managers, not tracked)
+tmux/plugins/
+
+# Compiled zsh files
+*.zwc
+.zcompdump*
+.zsh_sessions
+
+# macOS
+.DS_Store
+
+# Editor junk
+*~
+*.swp
+*.swo
+
+# Logs / temp
+*.log
+*.tmp
+*.bak

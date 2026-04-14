@@ -1,0 +1,75 @@
+[user]
+	name = Hayder Hassan
+	email = hayderh@gmail.com
+
+[includeIf "gitdir:~/dev/indigo/"]
+	path = ~/.config/git/config-work
+
+[filter "lfs"]
+	clean = git-lfs clean -- %f
+	smudge = git-lfs smudge -- %f
+	process = git-lfs filter-process
+	required = true
+
+[include]
+	path = ~/.config/git/credential
+
+[alias]
+	clean-all = !git reset --hard && git clean -fdx && git submodule update --init --recursive && git submodule foreach git clean-all
+
+[init]
+	defaultBranch = main
+
+[core]
+	autocrlf = input
+	whitespace = trailing-space,space-before-tab
+	untrackedCache = true
+	commitGraph = true
+
+[pager]
+	branch = false
+
+[pull]
+	rebase = true
+
+[push]
+	default = current
+	autoSetupRemote = true
+	followTags = true
+	useForceIfIncludes = true
+
+[fetch]
+	prune = true
+	pruneTags = true
+	all = true
+	writeCommitGraph = true
+
+[rebase]
+	autoSquash = true
+	autoStash = true
+	updateRefs = true
+
+[diff]
+	algorithm = histogram
+	colorMoved = plain
+	renames = true
+	mnemonicPrefix = true
+
+[merge]
+	conflictstyle = zdiff3
+
+[rerere]
+	enabled = true
+	autoupdate = true
+
+[branch]
+	sort = -committerdate
+
+[tag]
+	sort = version:refname
+
+[column]
+	ui = auto
+
+[gc]
+	writeCommitGraph = true

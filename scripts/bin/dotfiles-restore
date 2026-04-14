@@ -1,0 +1,177 @@
+#!/bin/sh
+# Restore dotfiles configs from a backup.
+# Usage: dotfiles-restore                          (list available backups)
+#        dotfiles-restore <timestamp>              (restore all from backup)
+#        dotfiles-restore <timestamp> [zsh|vim|tmux|kitty]...
+
+set -eu
+
+XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+
+BACKUP_ROOT="${XDG_STATE_HOME}/dotfiles/backups"
+
+usage() {
+    cat <<'EOF'
+Usage:
+  dotfiles-restore                              List available backups
+  dotfiles-restore <timestamp>                  Restore all components
+  dotfiles-restore <timestamp> [zsh|vim|tmux|kitty]...  Restore specific components
+
+Each component restores to its correct locations:
+  zsh   -> ~/.config/zsh/ + ~/.zshenv
+  vim   -> ~/.config/vim/ + ~/.vimrc
+  tmux  -> ~/.config/tmux/ + ~/.tmux.conf
+  kitty -> ~/.config/kitty/
+EOF
+}
+
+log() {
+    printf '%s\n' "$*"
+}
+
+list_backups() {
+    if [ ! -d "$BACKUP_ROOT" ]; then
+        log "No backups found at $BACKUP_ROOT"
+        return 0
+    fi
+
+    log "Available backups:"
+    log ""
+    for dir in "$BACKUP_ROOT"/*/; do
+        [ -d "$dir" ] || continue
+        timestamp=$(basename "$dir")
+        components=""
+        [ -d "$dir/zsh" ] && components="${components} zsh"
+        [ -d "$dir/vim" ] && components="${components} vim"
+        [ -d "$dir/tmux" ] && components="${components} tmux"
+        [ -d "$dir/kitty" ] && components="${components} kitty"
+        log "  $timestamp:$components"
+    done
+    log ""
+    log "Usage: dotfiles-restore <timestamp> [component...]"
+}
+
+restore_dir() {
+    src=$1
+    dest=$2
+
+    if [ ! -d "$src" ]; then
+        return 0
+    fi
+
+    # Remove existing (symlink or dir) and replace with backup
+    if [ -L "$dest" ]; then
+        rm -f "$dest"
+    elif [ -d "$dest" ]; then
+        rm -rf "$dest"
+    fi
+
+    mkdir -p "$(dirname "$dest")"
+    cp -Rp "$src" "$dest"
+    log "Restored $src -> $dest"
+}
+
+restore_file() {
+    src=$1
+    dest=$2
+
+    if [ ! -f "$src" ]; then
+        return 0
+    fi
+
+    if [ -L "$dest" ]; then
+        rm -f "$dest"
+    fi
+
+    mkdir -p "$(dirname "$dest")"
+    cp -p "$src" "$dest"
+    log "Restored $src -> $dest"
+}
+
+restore_zsh() {
+    backup_dir=$1
+    restore_dir "$backup_dir/zsh" "$XDG_CONFIG_HOME/zsh"
+    restore_file "$backup_dir/zsh/zshenv" "$HOME/.zshenv"
+}
+
+restore_vim() {
+    backup_dir=$1
+    restore_dir "$backup_dir/vim" "$XDG_CONFIG_HOME/vim"
+    restore_file "$backup_dir/vim/vimrc" "$HOME/.vimrc"
+}
+
+restore_tmux() {
+    backup_dir=$1
+    restore_dir "$backup_dir/tmux" "$XDG_CONFIG_HOME/tmux"
+    restore_file "$backup_dir/tmux/tmux.conf" "$HOME/.tmux.conf"
+}
+
+restore_kitty() {
+    backup_dir=$1
+    restore_dir "$backup_dir/kitty" "$XDG_CONFIG_HOME/kitty"
+}
+
+# --- Main ---
+
+if [ "$#" -eq 0 ]; then
+    list_backups
+    exit 0
+fi
+
+case "$1" in
+-h | --help)
+    usage
+    exit 0
+    ;;
+esac
+
+timestamp=$1
+shift
+backup_dir="$BACKUP_ROOT/$timestamp"
+
+if [ ! -d "$backup_dir" ]; then
+    log "Backup not found: $backup_dir"
+    log ""
+    list_backups
+    exit 1
+fi
+
+# Determine what to restore
+RESTORE_ZSH=0
+RESTORE_VIM=0
+RESTORE_TMUX=0
+RESTORE_KITTY=0
+
+if [ "$#" -eq 0 ]; then
+    # Restore everything available in the backup
+    [ -d "$backup_dir/zsh" ] && RESTORE_ZSH=1
+    [ -d "$backup_dir/vim" ] && RESTORE_VIM=1
+    [ -d "$backup_dir/tmux" ] && RESTORE_TMUX=1
+    [ -d "$backup_dir/kitty" ] && RESTORE_KITTY=1
+else
+    for arg in "$@"; do
+        case "$arg" in
+        zsh) RESTORE_ZSH=1 ;;
+        vim) RESTORE_VIM=1 ;;
+        tmux) RESTORE_TMUX=1 ;;
+        kitty) RESTORE_KITTY=1 ;;
+        *)
+            log "Unknown component: $arg"
+            usage >&2
+            exit 1
+            ;;
+        esac
+    done
+fi
+
+log "Restoring from: $backup_dir"
+log ""
+
+[ "$RESTORE_ZSH" = "1" ] && restore_zsh "$backup_dir"
+[ "$RESTORE_VIM" = "1" ] && restore_vim "$backup_dir"
+[ "$RESTORE_TMUX" = "1" ] && restore_tmux "$backup_dir"
+[ "$RESTORE_KITTY" = "1" ] && restore_kitty "$backup_dir"
+
+log ""
+log "Done. Restart your shell: exec zsh"

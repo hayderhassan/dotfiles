@@ -1,0 +1,127 @@
+#!/bin/sh
+# Backup dotfiles configs to $XDG_STATE_HOME/dotfiles/backups.
+# Usage: dotfiles-backup [all|zsh|vim|tmux|kitty]...
+#        dotfiles-backup              (backs up all)
+#        dotfiles-backup zsh tmux     (backs up specific targets)
+
+set -eu
+
+XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+
+BACKUP_ROOT="${XDG_STATE_HOME}/dotfiles/backups"
+TIMESTAMP="$(date +%Y%m%dT%H%M%S)"
+BACKUP_DIR="${BACKUP_ROOT}/${TIMESTAMP}"
+
+BACKUP_ZSH=0
+BACKUP_VIM=0
+BACKUP_TMUX=0
+BACKUP_KITTY=0
+
+usage() {
+    cat <<'EOF'
+Usage: dotfiles-backup [all|zsh|vim|tmux|kitty]...
+
+Backs up live config to ~/.local/state/dotfiles/backups/<timestamp>/
+
+With no arguments, backs up all configs.
+EOF
+}
+
+log() {
+    printf '%s\n' "$*"
+}
+
+backup_dir_if_exists() {
+    src=$1
+    name=$2
+
+    if [ -d "$src" ] || [ -L "$src" ]; then
+        mkdir -p "$BACKUP_DIR/$name"
+        rsync -aL \
+            --exclude='plugins/' \
+            --exclude='.DS_Store' \
+            --exclude='*.log' \
+            --exclude='*.zwc' \
+            --exclude='*.swp' \
+            "$src/" "$BACKUP_DIR/$name/"
+        log "Backed up $src -> $BACKUP_DIR/$name"
+    else
+        log "Skipping $name (not found: $src)"
+    fi
+}
+
+backup_file_if_exists() {
+    src=$1
+    name=$2
+
+    if [ -f "$src" ] || [ -L "$src" ]; then
+        mkdir -p "$BACKUP_DIR"
+        cp -Lp "$src" "$BACKUP_DIR/$name"
+        log "Backed up $src -> $BACKUP_DIR/$name"
+    else
+        log "Skipping $name (not found: $src)"
+    fi
+}
+
+do_backup_zsh() {
+    backup_dir_if_exists "$XDG_CONFIG_HOME/zsh" "zsh"
+    backup_file_if_exists "$HOME/.zshenv" "zsh/zshenv"
+}
+
+do_backup_vim() {
+    backup_dir_if_exists "$XDG_CONFIG_HOME/vim" "vim"
+    backup_file_if_exists "$HOME/.vimrc" "vim/vimrc"
+}
+
+do_backup_tmux() {
+    backup_dir_if_exists "$XDG_CONFIG_HOME/tmux" "tmux"
+    backup_file_if_exists "$HOME/.tmux.conf" "tmux/tmux.conf"
+}
+
+do_backup_kitty() {
+    backup_dir_if_exists "$XDG_CONFIG_HOME/kitty" "kitty"
+}
+
+# Parse arguments
+if [ "$#" -eq 0 ]; then
+    BACKUP_ZSH=1
+    BACKUP_VIM=1
+    BACKUP_TMUX=1
+    BACKUP_KITTY=1
+else
+    for arg in "$@"; do
+        case "$arg" in
+        all)
+            BACKUP_ZSH=1
+            BACKUP_VIM=1
+            BACKUP_TMUX=1
+            BACKUP_KITTY=1
+            ;;
+        zsh) BACKUP_ZSH=1 ;;
+        vim) BACKUP_VIM=1 ;;
+        tmux) BACKUP_TMUX=1 ;;
+        kitty) BACKUP_KITTY=1 ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            log "Unknown target: $arg"
+            usage >&2
+            exit 1
+            ;;
+        esac
+    done
+fi
+
+log "Backing up to: $BACKUP_DIR"
+log ""
+
+[ "$BACKUP_ZSH" = "1" ] && do_backup_zsh
+[ "$BACKUP_VIM" = "1" ] && do_backup_vim
+[ "$BACKUP_TMUX" = "1" ] && do_backup_tmux
+[ "$BACKUP_KITTY" = "1" ] && do_backup_kitty
+
+log ""
+log "Done. Backup: $BACKUP_DIR"

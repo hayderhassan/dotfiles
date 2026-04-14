@@ -1,0 +1,7 @@
+[[ -r "$ZDOTDIR/core/options.zsh" ]] && source "$ZDOTDIR/core/options.zsh"
+[[ -r "$ZDOTDIR/core/history.zsh" ]] && source "$ZDOTDIR/core/history.zsh"
+[[ -r "$ZDOTDIR/core/functions.zsh" ]] && source "$ZDOTDIR/core/functions.zsh"
+[[ -r "$ZDOTDIR/core/env.zsh" ]] && source "$ZDOTDIR/core/env.zsh"
+[[ -r "$ZDOTDIR/core/colors.zsh" ]] && source "$ZDOTDIR/core/colors.zsh"
+[[ -r "$ZDOTDIR/core/editors.zsh" ]] && source "$ZDOTDIR/core/editors.zsh"
+[[ -r "$ZDOTDIR/core/aliases.zsh" ]] && source "$ZDOTDIR/core/aliases.zsh"

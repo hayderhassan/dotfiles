@@ -1,0 +1,9 @@
+let $VIMDIR = expand('~/.config/vim')
+let $VIMDATA = expand(exists('$XDG_DATA_HOME') ? $XDG_DATA_HOME . '/vim' : '~/.local/share/vim')
+
+" Add plugin autoload to runtimepath
+let &runtimepath = $VIMDATA . ',' . &runtimepath
+
+source $VIMDIR/settings/configs.vim
+source $VIMDIR/settings/plugins.vim
+source $VIMDIR/settings/mappings.vim

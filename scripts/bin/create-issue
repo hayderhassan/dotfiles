@@ -1,0 +1,116 @@
+#!/bin/sh
+
+set -eu
+
+if [ "$#" -ne 1 ]; then
+    echo "Usage: $0 <issue.md>" >&2
+    exit 1
+fi
+
+file=$1
+
+if [ ! -f "$file" ]; then
+    echo "File not found: $file" >&2
+    exit 1
+fi
+
+title=""
+milestone=""
+parent=""
+labels=""
+in_labels=0
+in_frontmatter=0
+
+parse_flow_sequence() {
+    _inner=${1#\[}
+    _inner=${_inner%\]}
+    _saved_ifs=$IFS
+    IFS=,
+    for _item in $_inner; do
+        IFS=$_saved_ifs
+        _item=${_item# }
+        _item=${_item% }
+        labels="${labels:+$labels }$_item"
+    done
+    IFS=$_saved_ifs
+}
+
+while IFS= read -r line; do
+    if [ "$line" = "---" ]; then
+        if [ "$in_frontmatter" -eq 1 ]; then
+            break
+        fi
+        in_frontmatter=1
+        continue
+    fi
+
+    case "$line" in
+    "title: "*)
+        in_labels=0
+        title=${line#title: }
+        ;;
+    "milestone: "*)
+        in_labels=0
+        milestone=${line#milestone: }
+        ;;
+    "project: "*)
+        in_labels=0
+        project=${line#project: }
+        ;;
+    "parent: "*)
+        in_labels=0
+        parent=${line#parent: }
+        ;;
+    "labels: "*)
+        in_labels=0
+        parse_flow_sequence "${line#labels: }"
+        ;;
+    "labels:")
+        in_labels=1
+        ;;
+    "  - "*)
+        if [ "$in_labels" -eq 1 ]; then
+            labels="${labels:+$labels }${line#  - }"
+        fi
+        ;;
+    *)
+        in_labels=0
+        ;;
+    esac
+done <"$file"
+
+if [ -z "$title" ]; then
+    echo "Missing required front matter: title" >&2
+    exit 1
+fi
+
+body=$(mktemp)
+trap 'rm -f "$body"' EXIT HUP INT TERM
+
+awk '
+    NR == 1 && $0 == "---" { fm = 1; next }
+    fm && $0 == "---" { fm = 0; next }
+    !fm { print }
+' "$file" >"$body"
+
+set -- gh issue create \
+    --title "$title" \
+    --body-file "$body" \
+    --assignee "@me"
+
+[ -n "$parent" ] && set -- "$@" --parent "$parent"
+[ -n "$project" ] && set -- "$@" --project "$project"
+[ -n "$milestone" ] && set -- "$@" --milestone "$milestone"
+
+for label in $labels; do
+    set -- "$@" --label "$label"
+done
+
+printf '%s\n' "$@" | awk '
+    NR == 1 { printf "%s", $0; next }
+    /^--/   { printf "\n  %s", $0; next }
+            { printf " %s", $0 }
+    END     { print "" }
+'
+
+"$@"

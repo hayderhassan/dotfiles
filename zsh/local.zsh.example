@@ -1,0 +1,14 @@
+# Machine-specific overrides (not tracked in git)
+# Copy this file to local.zsh and edit for your machine:
+#   cp local.zsh.example local.zsh
+
+# Prompt hostname (short name shown in prompt)
+# export PROMPT_HOSTNAME="mac"
+
+# SSH key path
+# export SSH_KEY="${HOME}/.ssh/id_ed25519"
+
+# Corporate proxy / TLS cert override
+# if [[ -r "$HOME/certs/corporate-root-ca.pem" ]]; then
+#     export NODE_EXTRA_CA_CERTS="$HOME/certs/corporate-root-ca.pem"
+# fi
